@@ -4,29 +4,24 @@ import { useRouter } from 'vue-router';
 import { getHomestayList } from '../api/homestay';
 
 const router = useRouter();
+// 防止 JSON.parse 报错，增加空对象兜底
 const userInfo = JSON.parse(localStorage.getItem('user_info') || '{}');
 
-// 搜索参数
 const query = reactive({
   pageNum: 1,
-  pageSize: 10,
+  pageSize: 12, // 增加每页数量，适应大屏展示
   destination: '',
   keyword: ''
 });
 
-// 数据列表
 const homestayList = ref([]);
-const total = ref(0);
 const loading = ref(false);
 
-// 获取数据的方法
 const fetchData = async () => {
   loading.value = true;
   try {
     const res = await getHomestayList(query);
-    // 后端 Mybatis-Plus Page 对象返回结构: { records: [], total: 100, ... }
-    homestayList.value = res.records;
-    total.value = res.total;
+    homestayList.value = res.records || [];
   } catch (error) {
     console.error(error);
   } finally {
@@ -34,25 +29,21 @@ const fetchData = async () => {
   }
 };
 
-// 搜索按钮事件
 const handleSearch = () => {
-  query.pageNum = 1; // 重置到第一页
+  query.pageNum = 1;
   fetchData();
 };
 
-// 跳转详情页
 const goToDetail = (id) => {
   router.push(`/homestay/${id}`);
 };
 
-// 退出登录
 const handleLogout = () => {
   localStorage.removeItem('token');
   localStorage.removeItem('user_info');
   router.push('/');
 };
 
-// 页面加载时获取数据
 onMounted(() => {
   fetchData();
 });
@@ -60,87 +51,136 @@ onMounted(() => {
 
 <template>
   <div class="home-container">
-    <header class="header">
-      <div class="logo">ET 民宿</div>
-      <div class="user-info">
-        <button @click="router.push('/orders')" class="my-orders-btn">我的订单</button>
-        <span>你好, {{ userInfo.nickname || '用户' }}</span>
-        <button @click="handleLogout" class="logout-btn">退出</button>
+    <header class="navbar">
+      <div class="nav-content">
+        <div class="logo" @click="router.push('/home')">ET Homestay</div>
+        <div class="user-actions">
+          <span class="welcome">你好, {{ userInfo.nickname || userInfo.username || '旅行者' }}</span>
+          <button @click="router.push('/orders')" class="nav-btn">我的订单</button>
+          <button @click="handleLogout" class="nav-btn logout">退出</button>
+        </div>
       </div>
     </header>
 
-
-    <div class="search-bar">
-      <input v-model="query.destination" placeholder="目的地 (如: 济南)" />
-      <input v-model="query.keyword" placeholder="关键词 (民宿名/位置)" />
-      <button @click="handleSearch" class="search-btn">搜索</button>
+    <div class="hero-section">
+      <div class="search-box">
+        <div class="input-group">
+          <label>目的地</label>
+          <input v-model="query.destination" placeholder="你想去哪里？(如: 济南)" @keyup.enter="handleSearch"/>
+        </div>
+        <div class="divider"></div>
+        <div class="input-group">
+          <label>关键词</label>
+          <input v-model="query.keyword" placeholder="民宿名 / 位置" @keyup.enter="handleSearch"/>
+        </div>
+        <button @click="handleSearch" class="search-btn">
+          搜索
+        </button>
+      </div>
     </div>
 
-    <div class="list-container">
-      <div v-if="loading" class="loading">加载中...</div>
+    <div class="main-content">
+      <h2 class="section-title">精选民宿</h2>
       
-      <div v-else class="homestay-grid">
-        <div 
-          v-for="item in homestayList" 
-          :key="item.id" 
-          class="card" 
-          @click="goToDetail(item.id)"
-        >
-          <img src="https://placehold.co/300x200?text=Homestay" alt="封面" class="card-img" />
-          <div class="card-info">
-            <h3 class="title">{{ item.name }}</h3>
-            <p class="location">📍 {{ item.location }}</p>
-            <div class="bottom">
-              <span class="rating">⭐ {{ item.rating }}</span>
-              <span class="price">¥{{ item.minPrice }} 起</span>
-            </div>
-          </div>
-        </div>
+      <div v-if="loading" class="loading-state">精彩即将呈现...</div>
+      
+      <div v-else-if="homestayList.length === 0" class="empty-state">
+        暂无符合条件的民宿，换个搜索词试试？
       </div>
 
-      <div v-if="!loading && homestayList.length === 0" class="empty">
-        暂无相关民宿
+<div v-else class="homestay-grid">
+        <div v-for="item in homestayList" :key="item.id" class="homestay-card" @click="goToDetail(item.id)">
+          <div class="img-wrapper">
+            <img 
+              :src="item.imageUrl || 'https://placehold.co/400x300?text=No+Image'" 
+              :alt="item.name" 
+              loading="lazy"
+            />
+            <div class="price-tag">¥{{ item.minPrice }} / 晚</div>
+          </div>
+          <div class="card-body">
+            <div class="card-header">
+              <h3 class="name" :title="item.name">{{ item.name }}</h3>
+              <span class="rating">★ {{ item.rating }}</span>
+            </div>
+            <p class="location">📍 {{ item.location }}</p>
+          </div>
+        </div>
       </div>
     </div>
   </div>
 </template>
 
 <style scoped>
-.my-orders-btn { 
-  margin-right: 15px; 
-  cursor: pointer; 
-  background-color: #606266; 
-  color: white;
-  border: none; 
-  padding: 5px 10px; 
-  border-radius: 4px;
-}
-.home-container { background-color: #f5f7fa; min-height: 100vh; }
-.header {
-  background: white; padding: 0 20px; height: 60px; display: flex;
-  justify-content: space-between; align-items: center; box-shadow: 0 2px 4px rgba(0,0,0,0.05);
-}
-.logo { font-size: 20px; font-weight: bold; color: #409EFF; }
-.logout-btn { margin-left: 10px; cursor: pointer; background: none; border: 1px solid #ccc; padding: 4px 8px; border-radius: 4px;}
+.home-container { min-height: 100vh; background-color: #fff; }
 
-.search-bar {
-  background: white; padding: 20px; margin: 20px auto; width: 80%; max-width: 800px;
-  border-radius: 8px; display: flex; gap: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+/* 导航栏 */
+.navbar {
+  position: sticky; top: 0; z-index: 100;
+  background: white; box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+  height: 64px; display: flex; align-items: center;
 }
-.search-bar input { flex: 1; padding: 10px; border: 1px solid #eee; border-radius: 4px; }
-.search-btn { background: #409EFF; color: white; border: none; padding: 0 20px; border-radius: 4px; cursor: pointer; }
+.nav-content {
+  width: 100%; max-width: 1200px; margin: 0 auto; padding: 0 20px;
+  display: flex; justify-content: space-between; align-items: center;
+}
+.logo { font-size: 24px; font-weight: bold; color: #ff385c; cursor: pointer; }
+.user-actions { display: flex; align-items: center; gap: 15px; }
+.welcome { font-size: 14px; color: #484848; }
+.nav-btn {
+  padding: 8px 16px; border-radius: 20px; font-size: 14px; background: #f7f7f7; color: #484848;
+}
+.nav-btn:hover { background: #e6e6e6; }
+.nav-btn.logout { background: #fff; border: 1px solid #ddd; }
 
-.list-container { width: 90%; max-width: 1200px; margin: 0 auto; padding-bottom: 40px; }
-.homestay-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; }
+/* Hero 搜索区 */
+.hero-section {
+  background-image: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+  height: 240px; display: flex; align-items: center; justify-content: center;
+  margin-bottom: 40px;
+}
+.search-box {
+  background: white; border-radius: 32px; padding: 8px;
+  display: flex; align-items: center; box-shadow: 0 6px 16px rgba(0,0,0,0.12);
+  width: 700px; max-width: 90%;
+}
+.input-group { flex: 1; padding: 0 20px; display: flex; flex-direction: column; }
+.input-group label { font-size: 12px; font-weight: bold; color: #333; margin-bottom: 2px; }
+.input-group input { border: none; outline: none; font-size: 14px; color: #666; width: 100%; }
+.divider { width: 1px; height: 30px; background: #ddd; }
+.search-btn {
+  width: 48px; height: 48px; border-radius: 50%; background: #ff385c;
+  color: white; display: flex; align-items: center; justify-content: center;
+  font-weight: bold; margin-left: 10px; flex-shrink: 0;
+}
+.search-btn:hover { background: #e31c5b; transform: scale(1.05); }
 
-.card { background: white; border-radius: 8px; overflow: hidden; cursor: pointer; transition: transform 0.2s; box-shadow: 0 2px 12px 0 rgba(0,0,0,0.1); }
-.card:hover { transform: translateY(-5px); }
-.card-img { width: 100%; height: 180px; object-fit: cover; }
-.card-info { padding: 15px; }
-.title { margin: 0 0 10px; font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.location { color: #666; font-size: 14px; margin-bottom: 10px; }
-.bottom { display: flex; justify-content: space-between; align-items: center; }
-.rating { color: #f7ba2a; font-weight: bold; }
-.price { color: #f56c6c; font-size: 20px; font-weight: bold; }
-.loading, .empty { text-align: center; padding: 40px; color: #999; }
+/* 列表区 */
+.main-content { max-width: 1200px; margin: 0 auto; padding: 0 20px 60px; }
+.section-title { font-size: 22px; margin-bottom: 20px; font-weight: 600; color: #222; }
+.homestay-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); /* 响应式网格 */
+  gap: 24px;
+}
+.homestay-card {
+  cursor: pointer; transition: transform 0.2s;
+  border-radius: 12px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+  background: white;
+}
+.homestay-card:hover { transform: translateY(-4px); box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+.img-wrapper { position: relative; height: 200px; background: #eee; }
+.img-wrapper img { width: 100%; height: 100%; object-fit: cover; }
+.price-tag {
+  position: absolute; bottom: 10px; right: 10px;
+  background: rgba(0,0,0,0.7); color: white; padding: 4px 8px;
+  border-radius: 4px; font-size: 12px;
+}
+.card-body { padding: 15px; }
+.card-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; }
+.name { font-size: 16px; font-weight: 600; margin: 0; color: #222; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 80%; }
+.rating { font-size: 14px; color: #333; display: flex; align-items: center; }
+.location { color: #717171; font-size: 14px; margin: 0; }
+
+.loading-state, .empty-state { text-align: center; padding: 40px; color: #999; font-size: 16px; }
 </style>

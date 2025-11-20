@@ -4,111 +4,76 @@ import { useRouter } from 'vue-router';
 import { login } from '../api/auth';
 
 const router = useRouter();
+const form = ref({ username: '', password: '' });
 
-// 表单数据
-const form = ref({
-  username: '',
-  password: ''
-});
-
-// 登录处理
 const handleLogin = async () => {
   if (!form.value.username || !form.value.password) {
     alert('请输入用户名和密码');
     return;
   }
-
   try {
-    // 调用后端登录接口
     const data = await login(form.value);
-    
-    // 登录成功，存储 Token 和用户信息
-    // 后端返回结构: { token: '...', user_id: 1, nickname: '...' }
     localStorage.setItem('token', data.token);
     localStorage.setItem('user_info', JSON.stringify(data));
-
-    alert('登录成功！');
-    
-    // 跳转到首页
     router.push('/home');
-    
   } catch (error) {
-    // 错误已在 request.js 拦截器中处理过（弹窗提示），此处无需重复处理
     console.error(error);
   }
-};
-
-const goToRegister = () => {
-  router.push('/register');
 };
 </script>
 
 <template>
-  <div class="login-container">
+  <div class="login-wrapper">
     <div class="login-box">
-      <h2>ET 民宿预约系统</h2>
-      <div class="form-item">
-        <input type="text" v-model="form.username" placeholder="请输入用户名" />
+      <h2 class="title">ET Homestay</h2>
+      <p class="subtitle">欢迎回来，请登录您的账号</p>
+      
+      <div class="form-group">
+        <input type="text" v-model="form.username" placeholder="用户名" class="input-field" @keyup.enter="handleLogin"/>
       </div>
-      <div class="form-item">
-        <input type="password" v-model="form.password" placeholder="请输入密码" />
+      <div class="form-group">
+        <input type="password" v-model="form.password" placeholder="密码" class="input-field" @keyup.enter="handleLogin"/>
       </div>
-      <div class="btn-group">
-        <button @click="handleLogin" class="btn-primary">登录</button>
-        <button @click="goToRegister" class="btn-text">没有账号？去注册</button>
+      
+      <button @click="handleLogin" class="btn-primary">登 录</button>
+      
+      <div class="footer">
+        <span>还没有账号？</span>
+        <span @click="router.push('/register')" class="link">立即注册</span>
       </div>
     </div>
   </div>
 </template>
 
 <style scoped>
-.login-container {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  height: 100vh;
-  background-image: linear-gradient(to right, #74ebd5, #ACB6E5);
+.login-wrapper {
+  width: 100%; height: 100vh;
+  display: flex; justify-content: center; align-items: center;
+  background-image: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
 }
 .login-box {
-  background: white;
-  padding: 40px;
-  border-radius: 8px;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-  width: 350px;
-  text-align: center;
+  background: white; padding: 40px; border-radius: 16px;
+  box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+  width: 360px; text-align: center;
 }
-.form-item {
-  margin-bottom: 20px;
+.title { margin: 0; font-size: 28px; color: #333; font-weight: 700; }
+.subtitle { margin: 10px 0 30px; color: #666; font-size: 14px; }
+
+.form-group { margin-bottom: 20px; }
+.input-field {
+  width: 100%; padding: 12px 15px; box-sizing: border-box;
+  border: 1px solid #ddd; border-radius: 8px; font-size: 15px;
+  transition: border-color 0.3s;
 }
-input {
-  width: 100%;
-  padding: 10px;
-  box-sizing: border-box;
-  border: 1px solid #ddd;
-  border-radius: 4px;
-}
-.btn-group {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
+.input-field:focus { border-color: #667eea; outline: none; }
+
 .btn-primary {
-  background-color: #409EFF;
-  color: white;
-  border: none;
-  padding: 10px;
-  border-radius: 4px;
-  cursor: pointer;
-  font-size: 16px;
+  width: 100%; padding: 12px; background-color: #667eea; color: white;
+  border: none; border-radius: 8px; font-size: 16px; font-weight: 600; cursor: pointer;
 }
-.btn-primary:hover {
-  background-color: #66b1ff;
-}
-.btn-text {
-  background: none;
-  border: none;
-  color: #666;
-  cursor: pointer;
-  text-decoration: underline;
-}
+.btn-primary:hover { background-color: #5a67d8; }
+
+.footer { margin-top: 20px; font-size: 14px; color: #666; }
+.link { color: #667eea; cursor: pointer; margin-left: 5px; font-weight: 600; }
+.link:hover { text-decoration: underline; }
 </style>

@@ -1,11 +1,5 @@
 package com.toran.homestay.entity;
 
-/**
- * 作者: toran
- * 时间: 2025/11/20 19:31
- * 描述:
- */
-
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import lombok.Data;
@@ -31,6 +25,9 @@ public class RoomType implements Serializable {
     /** 最大入住人数 */
     private Integer capacity;
 
-    /** 剩余房间数量（库存） */
+    /** 剩余房间数量 */
     private Integer stock;
+
+    /** 房型图片 URL (新增字段) */
+    private String imageUrl;
 }

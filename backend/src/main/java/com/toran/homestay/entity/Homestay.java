@@ -1,10 +1,3 @@
-
-/**
- * 作者: toran
- * 时间: 2025/11/20 19:31
- * 描述:
- */
-
 package com.toran.homestay.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
@@ -32,12 +25,15 @@ public class Homestay implements Serializable {
     private String description;
 
     /** 评分 */
-    private BigDecimal rating; // DECIMAL(2,1)
+    private BigDecimal rating;
 
     /** 最低价格 */
-    private BigDecimal minPrice; // DECIMAL(10,2)
+    private BigDecimal minPrice;
 
-    // 实际项目中可以添加图片URL等字段
+    /** 民宿封面图 URL (新增字段) */
+    private String imageUrl;
+
+    // 关联属性：房型列表
     @TableField(exist = false)
     private List<RoomType> roomTypes;
 }

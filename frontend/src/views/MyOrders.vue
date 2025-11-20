@@ -13,18 +13,17 @@ const loading = ref(true);
 
 const statusMap = {
     'PENDING': '待确认',
-    'CONFIRMED': '已确认 (进行中)',
+    'CONFIRMED': '已确认',
     'CANCELLED': '已取消',
     'COMPLETED': '已完成'
 };
 
-// 获取订单列表
 const fetchOrders = async () => {
     loading.value = true;
     try {
         const res = await getUserReservations({ pageNum: pageNum.value, pageSize: pageSize.value });
-        orders.value = res.records;
-        total.value = res.total;
+        orders.value = res.records || [];
+        total.value = res.total || 0;
     } catch (error) {
         console.error(error);
     } finally {
@@ -32,32 +31,28 @@ const fetchOrders = async () => {
     }
 };
 
-// 取消订单操作
 const handleCancel = async (orderId) => {
     if (!confirm('确定要取消该订单吗？取消后库存将回滚。')) return;
     try {
         await cancelReservation(orderId);
         alert('订单取消成功！');
-        fetchOrders(); // 刷新列表
+        fetchOrders();
     } catch (error) {
         console.error(error);
     }
 };
 
-// 删除订单记录操作
 const handleDelete = async (orderId) => {
-    if (!confirm('确定要删除该订单记录吗？（仅允许删除已取消的订单）')) return;
+    if (!confirm('确定要删除该订单记录吗？')) return;
     try {
-        // 后端逻辑只允许删除 CANCELLED 状态的订单
         await deleteReservation(orderId);
-        alert('订单记录删除成功！');
-        fetchOrders(); // 刷新列表
+        alert('记录已删除');
+        fetchOrders();
     } catch (error) {
         console.error(error);
     }
 };
 
-// 简单的分页切换
 const handlePageChange = (newPage) => {
     pageNum.value = newPage;
     fetchOrders();
@@ -69,82 +64,109 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="orders-container">
-    <header class="header">
-        <h1>我的订单</h1>
-        <button @click="router.push('/home')" class="back-home-btn">返回首页</button>
-    </header>
+  <div class="order-page">
+    <div class="container">
+      <header class="page-header">
+        <h1>我的行程</h1>
+        <button @click="router.push('/home')" class="home-link">返回首页</button>
+      </header>
 
-    <div class="order-list">
-      <div v-if="loading" class="loading">订单加载中...</div>
-
+      <div v-if="loading" class="loading">加载中...</div>
       <div v-else-if="orders.length === 0" class="empty">
-        暂无订单记录
+        <p>暂无订单记录，快去预订你的第一次旅行吧！</p>
       </div>
 
-      <div v-else>
-        <div v-for="order in orders" :key="order.id" class="order-card">
-          <div class="order-header">
-            <span class="order-id">订单编号: {{ order.id }}</span>
-            <span class="order-status" :class="order.status.toLowerCase()">
-              {{ statusMap[order.status] || order.status }}
-            </span>
+      <div v-else class="order-list">
+        <div v-for="order in orders" :key="order.id" class="order-item">
+          <div class="order-main">
+            <div class="homestay-info">
+              <h3>{{ order.homestayName }}</h3>
+              <p class="room-detail">{{ order.roomName }} · {{ order.roomCount }}间 · {{ order.durationDays }}晚</p>
+              <p class="date-range">{{ order.checkInDate }} 入住</p>
+            </div>
+            <div class="order-meta">
+              <span class="status-badge" :class="order.status ? order.status.toLowerCase() : ''">
+                {{ statusMap[order.status] || order.status }}
+              </span>
+              <div class="price">总价 ¥{{ order.totalAmount }}</div>
+            </div>
           </div>
-          <div class="order-body">
-            <p><strong>民宿:</strong> {{ order.homestayName }}</p>
-            <p><strong>房型:</strong> {{ order.roomName }} (x {{ order.roomCount }})</p>
-            <p><strong>入住日期:</strong> {{ order.checkInDate }} (共 {{ order.durationDays }} 天)</p>
-            <p class="amount">总金额: <span class="price">¥{{ order.totalAmount }}</span></p>
-          </div>
-          <div class="order-footer">
-            <button 
-                v-if="order.status === 'CONFIRMED' || order.status === 'PENDING'" 
-                @click="handleCancel(order.id)" 
-                class="action-btn cancel-btn">
-              取消订单
-            </button>
-            <button 
-                v-if="order.status === 'CANCELLED' || order.status === 'COMPLETED'" 
-                @click="handleDelete(order.id)" 
-                class="action-btn delete-btn">
-              删除记录
-            </button>
+          
+          <div class="order-actions">
+             <span class="order-id">订单编号: {{ order.id }}</span>
+             <div class="btns">
+                <button 
+                  v-if="['CONFIRMED', 'PENDING'].includes(order.status)" 
+                  @click="handleCancel(order.id)" 
+                  class="act-btn cancel"
+                >取消订单</button>
+                <button 
+                  v-if="['CANCELLED', 'COMPLETED'].includes(order.status)" 
+                  @click="handleDelete(order.id)" 
+                  class="act-btn delete"
+                >删除记录</button>
+             </div>
           </div>
         </div>
+      </div>
 
-        <div class="pagination">
-            <button :disabled="pageNum <= 1" @click="handlePageChange(pageNum - 1)">上一页</button>
-            <span>页码: {{ pageNum }} / 共 {{ Math.ceil(total / pageSize) }} 页 ({{ total }} 条)</span>
-            <button :disabled="pageNum * pageSize >= total" @click="handlePageChange(pageNum + 1)">下一页</button>
-        </div>
+      <div class="pagination" v-if="total > pageSize">
+        <button :disabled="pageNum <= 1" @click="handlePageChange(pageNum - 1)">上一页</button>
+        <span class="page-info">第 {{ pageNum }} 页</span>
+        <button :disabled="pageNum * pageSize >= total" @click="handlePageChange(pageNum + 1)">下一页</button>
       </div>
     </div>
   </div>
 </template>
 
 <style scoped>
-.orders-container { max-width: 1000px; margin: 0 auto; padding: 20px; min-height: 100vh; }
-.header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
-.back-home-btn { background-color: #409EFF; color: white; border: none; padding: 8px 15px; border-radius: 4px; cursor: pointer; }
+.order-page { background: #f7f7f7; min-height: 100vh; padding: 40px 0; }
+.container { max-width: 800px; margin: 0 auto; padding: 0 20px; }
 
-.order-list { margin-top: 20px; }
-.order-card { background: white; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); margin-bottom: 20px; padding: 20px; }
-.order-header { display: flex; justify-content: space-between; border-bottom: 1px solid #eee; padding-bottom: 10px; margin-bottom: 10px; }
-.order-id { color: #999; font-size: 14px; }
-.order-status { font-weight: bold; }
-.order-status.confirmed { color: #67C23A; }
-.order-status.cancelled { color: #F56C6C; }
-.order-status.pending { color: #E6A23C; }
+.page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; }
+.page-header h1 { font-size: 32px; margin: 0; font-weight: 600; }
+.home-link { background: white; border: 1px solid #ddd; padding: 8px 16px; border-radius: 8px; font-size: 14px; }
+.home-link:hover { border-color: #333; }
 
-.order-body p { margin: 5px 0; }
-.amount { margin-top: 10px; text-align: right; }
-.price { font-size: 20px; color: #f56c6c; font-weight: bold; }
+.empty { text-align: center; padding: 60px; color: #999; font-size: 16px; }
+.loading { text-align: center; padding: 40px; color: #666; }
 
-.order-footer { text-align: right; margin-top: 15px; }
-.action-btn { padding: 8px 15px; border: none; border-radius: 4px; cursor: pointer; margin-left: 10px; }
-.cancel-btn { background-color: #E6A23C; color: white; }
-.delete-btn { background-color: #F56C6C; color: white; }
+.order-item { 
+  background: white; border-radius: 12px; padding: 24px; margin-bottom: 20px; 
+  box-shadow: 0 2px 8px rgba(0,0,0,0.06); border: 1px solid transparent;
+}
+.order-item:hover { border-color: #ddd; }
 
-.pagination { text-align: center; margin-top: 30px; }
-.pagination button { padding: 8px 15px; margin: 0 5px; cursor: pointer; }
+.order-main { display: flex; justify-content: space-between; margin-bottom: 20px; }
+.homestay-info h3 { margin: 0 0 8px; font-size: 20px; color: #222; }
+.room-detail { color: #222; margin: 4px 0; font-weight: 500; }
+.date-range { color: #717171; font-size: 14px; margin-top: 4px; }
+
+.order-meta { text-align: right; display: flex; flex-direction: column; align-items: flex-end; }
+.price { font-size: 18px; font-weight: bold; margin-top: 10px; color: #222; }
+
+.status-badge {
+  display: inline-block; padding: 4px 12px; border-radius: 4px; font-size: 12px; font-weight: 600;
+}
+.status-badge.confirmed { background: #e6fffa; color: #008489; }
+.status-badge.cancelled { background: #fff5f5; color: #c00; }
+.status-badge.pending { background: #fffae5; color: #8a6d3b; }
+.status-badge.completed { background: #f0f2f5; color: #666; }
+
+.order-actions { 
+  border-top: 1px solid #eee; padding-top: 15px; 
+  display: flex; justify-content: space-between; align-items: center; 
+}
+.order-id { font-size: 12px; color: #999; }
+
+.act-btn { padding: 6px 16px; border-radius: 6px; font-size: 14px; margin-left: 10px; cursor: pointer; transition: all 0.2s; }
+.act-btn.cancel { background: #fff; border: 1px solid #ccc; color: #333; }
+.act-btn.cancel:hover { background: #f2f2f2; border-color: #999; }
+.act-btn.delete { background: white; border: 1px solid #ffcccc; color: #cc0000; }
+.act-btn.delete:hover { background: #fff5f5; }
+
+.pagination { text-align: center; margin-top: 40px; }
+.pagination button { background: white; border: 1px solid #ddd; padding: 8px 16px; cursor: pointer; border-radius: 4px; margin: 0 5px; }
+.pagination button:disabled { opacity: 0.5; cursor: not-allowed; }
+.page-info { margin: 0 10px; font-size: 14px; color: #666; }
 </style>

@@ -1,32 +1,23 @@
 <script setup>
-import { ref, reactive, onMounted } from 'vue';
+import { ref, reactive, onMounted, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { createReservation } from '../api/reservation';
 
 const route = useRoute();
 const router = useRouter();
 
-// 接收房型信息
 const roomInfo = ref({
-    roomTypeId: null,
-    homestayName: '',
-    roomName: '',
-    price: 0
+    roomTypeId: null, homestayName: '', roomName: '', price: 0
 });
 
-// 表单数据
 const form = reactive({
-    checkInDate: '',
-    durationDays: 1,
-    roomCount: 1,
-    guestName: '',
-    contactPhone: ''
+    checkInDate: '', durationDays: 1, roomCount: 1, guestName: '', contactPhone: ''
 });
 
-// 预计算总金额
 const totalAmount = ref(0);
+// ★★★ 新增：最小可选日期变量 ★★★
+const minDate = ref('');
 
-// 计算总金额
 const calculateAmount = () => {
     const price = roomInfo.value.price || 0;
     const count = form.roomCount || 0;
@@ -35,7 +26,6 @@ const calculateAmount = () => {
 };
 
 onMounted(() => {
-    // 页面加载时从路由 query 中获取参数
     roomInfo.value = {
         roomTypeId: route.query.roomTypeId,
         homestayName: route.query.homestayName,
@@ -43,113 +33,171 @@ onMounted(() => {
         price: parseFloat(route.query.price || 0)
     };
     
-    // 初始化日期为明天
-    const tomorrow = new Date();
+    // ★★★ 修改：计算最小日期为今天 ★★★
+    const today = new Date();
+    // 处理时区问题，确保获取的是本地日期的 YYYY-MM-DD 格式
+    const year = today.getFullYear();
+    const month = String(today.getMonth() + 1).padStart(2, '0');
+    const day = String(today.getDate()).padStart(2, '0');
+    minDate.value = `${year}-${month}-${day}`;
+
+    // 默认选中日期设置为明天
+    const tomorrow = new Date(today);
     tomorrow.setDate(tomorrow.getDate() + 1);
-    form.checkInDate = tomorrow.toISOString().split('T')[0];
+    const tYear = tomorrow.getFullYear();
+    const tMonth = String(tomorrow.getMonth() + 1).padStart(2, '0');
+    const tDay = String(tomorrow.getDate()).padStart(2, '0');
+    form.checkInDate = `${tYear}-${tMonth}-${tDay}`;
     
     calculateAmount();
 });
 
-// 监听房间数和天数变化
 watch([() => form.durationDays, () => form.roomCount], calculateAmount);
 
-// 提交订单
 const handleSubmit = async () => {
     if (!form.checkInDate || !form.guestName || !form.contactPhone) {
         alert('请填写所有必填信息');
         return;
     }
-    if (form.roomCount <= 0 || form.durationDays <= 0) {
-        alert('房间数和入住天数必须大于0');
+    // ★★★ 新增：提交前再次校验日期 ★★★
+    if (form.checkInDate < minDate.value) {
+        alert('入住日期不能早于今天');
         return;
     }
-
-    const reservationData = {
-        ...form,
-        roomTypeId: roomInfo.value.roomTypeId,
-    };
-    
+    if (form.roomCount <= 0 || form.durationDays <= 0) {
+        alert('数量必须大于0');
+        return;
+    }
     try {
-        await createReservation(reservationData);
-        alert('订单创建成功！');
-        router.push('/orders'); // 跳转到订单列表页
+        await createReservation({ ...form, roomTypeId: roomInfo.value.roomTypeId });
+        alert('预订成功！');
+        router.push('/orders');
     } catch (error) {
-        // 错误已在 request.js 中统一处理 (库存不足等)
-        console.error('订单创建失败', error);
+        console.error(error);
     }
 };
-
-// Vue 3 中 watch 需要手动引入
-import { watch } from 'vue'; 
 </script>
 
 <template>
-  <div class="reserve-container">
-    <div class="reserve-box">
-      <h2>预订 {{ roomInfo.homestayName }} - {{ roomInfo.roomName }}</h2>
-
-      <div class="summary">
-          <p>单价：¥{{ roomInfo.price }} / 晚</p>
-          <p>房型 ID：{{ roomInfo.roomTypeId }}</p>
-      </div>
-
-      <div class="form-group">
-        <label>入住日期</label>
-        <input type="date" v-model="form.checkInDate" required />
-      </div>
-
-      <div class="form-group">
-        <label>入住天数</label>
-        <input type="number" v-model.number="form.durationDays" min="1" required />
-      </div>
+  <div class="reserve-wrapper">
+    <div class="reserve-card">
+      <header class="card-header">
+        <h2>确认预订</h2>
+        <p class="sub-header">{{ roomInfo.homestayName }}</p>
+      </header>
       
-      <div class="form-group">
-        <label>预订房间数</label>
-        <input type="number" v-model.number="form.roomCount" min="1" required />
-      </div>
+      <div class="content-split">
+        <div class="form-section">
+          <h3>入住信息</h3>
+          
+          <div class="form-row">
+            <div class="form-group">
+              <label>入住日期</label>
+              <input 
+                type="date" 
+                v-model="form.checkInDate" 
+                :min="minDate"
+                class="input-field" 
+                required 
+              />
+            </div>
+            <div class="form-group">
+              <label>入住晚数</label>
+              <input type="number" v-model.number="form.durationDays" min="1" class="input-field" required />
+            </div>
+          </div>
 
-      <div class="form-group">
-        <label>入住人姓名</label>
-        <input type="text" v-model="form.guestName" placeholder="请填写入住人姓名" required />
-      </div>
+          <div class="form-group">
+            <label>房间数量</label>
+            <input type="number" v-model.number="form.roomCount" min="1" class="input-field" required />
+          </div>
 
-      <div class="form-group">
-        <label>联系电话</label>
-        <input type="tel" v-model="form.contactPhone" placeholder="请填写联系电话" required />
-      </div>
+          <h3>联系人信息</h3>
+          <div class="form-group">
+            <label>真实姓名</label>
+            <input type="text" v-model="form.guestName" placeholder="入住人姓名" class="input-field" required />
+          </div>
+          <div class="form-group">
+            <label>手机号码</label>
+            <input type="tel" v-model="form.contactPhone" placeholder="接收通知的手机号" class="input-field" required />
+          </div>
+        </div>
 
-      <div class="total-bar">
-        <span>总金额：</span>
-        <span class="total-amount">¥{{ totalAmount }}</span>
+        <div class="summary-section">
+          <div class="room-card">
+            <h4>{{ roomInfo.roomName }}</h4>
+            <div class="price-detail">
+              <div class="line-item">
+                <span>¥{{ roomInfo.price }} × {{ form.roomCount }}间 × {{ form.durationDays }}晚</span>
+                <span>¥{{ totalAmount }}</span>
+              </div>
+            </div>
+            <div class="divider"></div>
+            <div class="total">
+              <span>总价</span>
+              <span class="amount">¥{{ totalAmount }}</span>
+            </div>
+            
+            <button @click="handleSubmit" class="submit-btn">提交订单</button>
+            <button @click="router.back()" class="back-btn">取消</button>
+          </div>
+        </div>
       </div>
-
-      <button @click="handleSubmit" class="submit-btn">确认预订并支付</button>
-      <button @click="router.back()" class="back-btn">返回上一页</button>
     </div>
   </div>
 </template>
 
 <style scoped>
-.reserve-container { display: flex; justify-content: center; padding: 40px 0; background-color: #f0f2f5; min-height: 100vh; }
-.reserve-box { width: 450px; background: white; padding: 30px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
-.summary { background: #f5f5f5; padding: 15px; border-radius: 4px; margin-bottom: 20px; }
-.summary p { margin: 5px 0; color: #666; }
-
-.form-group { margin-bottom: 15px; }
-.form-group label { display: block; margin-bottom: 5px; font-weight: bold; color: #333; }
-.form-group input { width: 100%; padding: 10px; box-sizing: border-box; border: 1px solid #ddd; border-radius: 4px; }
-
-.total-bar { display: flex; justify-content: flex-end; align-items: center; margin-top: 20px; font-size: 18px; font-weight: bold; }
-.total-amount { color: #f56c6c; margin-left: 10px; font-size: 24px; }
-
-.submit-btn { 
-  width: 100%; padding: 12px; background-color: #ff9900; color: white; border: none; 
-  border-radius: 4px; cursor: pointer; margin-top: 20px; font-size: 18px; 
+.reserve-wrapper {
+  background-color: #f5f7fa; min-height: 100vh; padding: 40px 0;
+  display: flex; justify-content: center;
 }
-.submit-btn:hover { background-color: #e68a00; }
-.back-btn { 
-  width: 100%; padding: 10px; background: none; border: 1px solid #ccc; 
-  border-radius: 4px; cursor: pointer; margin-top: 10px; color: #666;
+.reserve-card {
+  background: white; width: 900px; max-width: 95%; border-radius: 12px;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.08); overflow: hidden;
+  padding: 0; display: flex; flex-direction: column;
+}
+
+.card-header {
+  padding: 20px 40px; border-bottom: 1px solid #eee;
+}
+.card-header h2 { margin: 0; font-size: 24px; }
+.sub-header { color: #666; margin: 5px 0 0; }
+
+.content-split { display: flex; }
+.form-section { flex: 3; padding: 30px 40px; border-right: 1px solid #eee; }
+.summary-section { flex: 2; padding: 30px; background: #fafafa; }
+
+h3 { margin-top: 0; margin-bottom: 20px; font-size: 18px; color: #333; }
+
+.form-row { display: flex; gap: 20px; }
+.form-group { margin-bottom: 20px; flex: 1; }
+.form-group label { display: block; margin-bottom: 8px; font-weight: 600; font-size: 14px; color: #333; }
+.input-field {
+  width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 6px;
+  font-size: 14px; box-sizing: border-box;
+}
+
+.room-card { background: white; padding: 20px; border: 1px solid #eee; border-radius: 8px; }
+.room-card h4 { margin: 0 0 15px; font-size: 18px; }
+.line-item { display: flex; justify-content: space-between; color: #666; margin-bottom: 10px; font-size: 14px; }
+.divider { height: 1px; background: #eee; margin: 15px 0; }
+.total { display: flex; justify-content: space-between; align-items: center; font-weight: bold; font-size: 18px; margin-bottom: 20px; }
+.amount { color: #ff385c; }
+
+.submit-btn {
+  width: 100%; padding: 12px; background: #ff385c; color: white; border-radius: 6px;
+  font-weight: bold; font-size: 16px; margin-bottom: 10px;
+}
+.submit-btn:hover { background: #e31c5b; }
+.back-btn {
+  width: 100%; padding: 10px; background: none; border: 1px solid #ddd;
+  color: #666; border-radius: 6px;
+}
+.back-btn:hover { border-color: #333; color: #333; }
+
+@media (max-width: 768px) {
+  .content-split { flex-direction: column; }
+  .form-section { border-right: none; border-bottom: 1px solid #eee; }
 }
 </style>
