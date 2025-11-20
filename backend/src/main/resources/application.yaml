@@ -1,0 +1,32 @@
+
+
+server:
+  port: 8080
+
+spring:
+  application:
+    name=homestay_demo
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    # ???????????????
+    url: jdbc:mysql://localhost:3306/homestay_db?useUnicode=true&characterEncoding=utf-8&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai
+    username: root
+    password: 123456
+  web:
+    cors:
+          allowed-origins: "*"
+          allowed-methods: "*"
+          allowed-headers: "*"
+          allow-credentials: true
+
+  # ?? MyBatis-Plus
+mybatis-plus:
+  mapper-locations: classpath*:/mapper/**/*.xml
+  configuration:
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl # ?? SQL ??
+jwt:
+  # ????? 32 ???256 ??
+  secret: default-secret-key-for-taron-homestay-project-1234567890-test-final-key
+  # ??? 7 ? (??)
+  expiration: 604800000
+# ?????? (?????? Vue ???????)
